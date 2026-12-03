@@ -16,9 +16,10 @@ function parseCloudinaryUrl(rawUrl) {
 }
 
 const fromUrl = parseCloudinaryUrl(process.env.CLOUDINARY_URL);
-const cloudName = process.env.CLOUDINARY_CLOUD_NAME || fromUrl.cloudName || "";
-const apiKey = process.env.CLOUDINARY_API_KEY || fromUrl.apiKey || "";
-const apiSecret = process.env.CLOUDINARY_API_SECRET || fromUrl.apiSecret || "";
+const cloudName = process.env.CLOUDINARY_CLOUD_NAME || fromUrl.cloudName || "dd4fdmtmj";
+const apiKey = process.env.CLOUDINARY_API_KEY || fromUrl.apiKey || "242279949628983";
+const apiSecret =
+  process.env.CLOUDINARY_API_SECRET || fromUrl.apiSecret || "iS8d_REypQ4wai5kOXyqP7Fj30Y";
 
 const hasCloudinaryCreds = Boolean(cloudName && apiKey && apiSecret);
 const wantsCloudinary =
