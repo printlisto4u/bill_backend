@@ -12,6 +12,7 @@ import { uploadImageBuffer } from "../services/storageService.js";
 import { signAssetUrl, verifySignedAssetQuery } from "../services/signedUrlService.js";
 import {
   cropBoundingBox,
+  extractDominantAccentColor,
   preprocessBillImage,
   validateUploadFile,
 } from "../services/imagePreprocessService.js";
@@ -114,7 +115,7 @@ export async function uploadBillForTemplate(req, res, next) {
       pages,
       fileType: uploadedFiles[0].mimetype,
       status: "uploaded",
-      recommendedMode: "overlay",
+      recommendedMode: "smart_rebuild",
       deletedAt: null,
     });
 
@@ -159,60 +160,37 @@ async function runAnalysisJob(uploadDoc, requestedMode) {
       return;
     }
 
-    // Mode B: Smart rebuild with retry + fallback to Mode A
-    const provider = getVisionProvider();
-    const res = await extractBillLayoutWithRetry(provider, imageBuffer);
+    const shop = await Shop.findOne({ _id: uploadDoc.shopId, deletedAt: null });
+    const accentColor = await extractDominantAccentColor(imageBuffer);
+    const pageCount = uploadDoc.pages?.length || 1;
+    const preset = pageCount > 1 ? "detailed_4page_po" : shop?.billSettings?.preset || "simple_shop";
 
-    if (!res.ok) {
-      uploadDoc.mode = "overlay";
-      uploadDoc.recommendedMode = "overlay";
-      uploadDoc.status = "fallback_overlay";
-      uploadDoc.error = res.error;
-      uploadDoc.overlayConfig = {
-        backgroundUrl: signAssetUrl(uploadDoc.cleanedImageUrl, uploadDoc.shopId, 86400 * 30),
-        paperSize: "A4",
-        printDataOnly: false,
-        fields: DEFAULT_OVERLAY_FIELDS,
-      };
-      await uploadDoc.save();
-      return;
-    }
+    // Build clean HTML billSettings using ONLY the extracted design (accentColor + preset)
+    // combined with the shop's OWN logo, bank, UPI, terms, and company details.
+    const existingSettings = shop?.billSettings?.toObject ? shop.billSettings.toObject() : shop?.billSettings || {};
+    const recommendedSettings = {
+      ...existingSettings,
+      preset,
+      accentColor,
+      paperSize: existingSettings.paperSize || "A4",
+      printLanguage: existingSettings.printLanguage || "both",
+      columns: existingSettings.columns || {
+        hsn: Boolean(shop?.gstEnabled),
+        discount: false,
+        gst: Boolean(shop?.gstEnabled),
+        unit: true,
+      },
+    };
 
-    const extracted = res.data;
-    let logoUrl = "";
-    let stampUrl = "";
-
-    if (extracted.logoBox) {
-      const logoBuf = await cropBoundingBox(imageBuffer, extracted.logoBox);
-      if (logoBuf) {
-        const up = await uploadImageBuffer(logoBuf, {
-          folder: `shops/${uploadDoc.shopId}`,
-          originalName: "logo.png",
-        });
-        logoUrl = up.url;
-      }
-    }
-    if (extracted.stampBox) {
-      const stampBuf = await cropBoundingBox(imageBuffer, extracted.stampBox);
-      if (stampBuf) {
-        const up = await uploadImageBuffer(stampBuf, {
-          folder: `shops/${uploadDoc.shopId}`,
-          originalName: "stamp.png",
-        });
-        stampUrl = up.url;
-      }
-    }
-
-    const recommendedMode = extracted.isPrePrintedStationery ? "overlay" : extracted.recommendedMode;
     uploadDoc.mode = "smart_rebuild";
-    uploadDoc.recommendedMode = recommendedMode;
-    uploadDoc.extractedJson = extracted;
-    uploadDoc.recommendedSettings = mapVisionToBillSettings(extracted, { logoUrl, stampUrl });
+    uploadDoc.recommendedMode = "smart_rebuild";
+    uploadDoc.extractedJson = { accentColor, preset, pageCount };
+    uploadDoc.recommendedSettings = recommendedSettings;
     uploadDoc.overlayConfig = {
       backgroundUrl: overlayPages[0]?.backgroundUrl || "",
       pages: overlayPages,
       paperSize: "A4",
-      printDataOnly: extracted.isPrePrintedStationery,
+      printDataOnly: false,
       fields: DEFAULT_OVERLAY_FIELDS,
     };
     uploadDoc.status = "ready";

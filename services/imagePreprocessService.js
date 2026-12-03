@@ -105,3 +105,50 @@ export async function cropBoundingBox(imageBuffer, box) {
     .png()
     .toBuffer();
 }
+
+/**
+ * Extracts the most prominent non-neutral (accent) hex color from an image buffer using sharp.
+ * Used to match the uploaded bill's brand color without copying any text/data.
+ */
+export async function extractDominantAccentColor(imageBuffer) {
+  try {
+    const { data, info } = await sharp(imageBuffer)
+      .resize(80, 80, { fit: "inside" })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    const buckets = new Map();
+    for (let i = 0; i < data.length; i += info.channels) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      // Skip near-white, near-black, and gray pixels
+      if (max < 40 || min > 215 || sat < 0.25) continue;
+      // Quantize to 16-step buckets
+      const qr = Math.round(r / 16) * 16;
+      const qg = Math.round(g / 16) * 16;
+      const qb = Math.round(b / 16) * 16;
+      const key = `${Math.min(255, qr)},${Math.min(255, qg)},${Math.min(255, qb)}`;
+      buckets.set(key, (buckets.get(key) || 0) + 1);
+    }
+
+    if (!buckets.size) return "#0f766e";
+    let bestKey = "";
+    let bestCount = 0;
+    for (const [k, c] of buckets.entries()) {
+      if (c > bestCount) {
+        bestCount = c;
+        bestKey = k;
+      }
+    }
+    const [r, g, b] = bestKey.split(",").map(Number);
+    const toHex = (n) => n.toString(16).padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  } catch {
+    return "#0f766e";
+  }
+}
