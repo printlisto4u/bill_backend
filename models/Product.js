@@ -2,26 +2,28 @@ import mongoose from "mongoose";
 
 const productSchema = new mongoose.Schema(
   {
-    companyId: {
+    shopId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Company",
+      ref: "Shop",
       required: true,
       index: true,
     },
     name: { type: String, required: true, trim: true },
-    code: { type: String, default: "" },
-    category: { type: String, default: "A. OUT DOOR UNITS" },
-    categoryKey: { type: String, default: "" }, // e.g. "A.", "B.", "C."
-    hsn: { type: String, default: "8415" },
-    unit: { type: String, default: "Nos" },
-    rate: { type: Number, default: 0 },
-    gst: { type: Number, default: 18 },
+    nameHindi: { type: String, default: "", trim: true },
+    code: { type: String, default: "", trim: true },
+    category: { type: String, default: "General", trim: true },
+    hsn: { type: String, default: "", trim: true },
+    unit: { type: String, default: "Nos", trim: true },
+    rate: { type: Number, default: 0 }, // integer paise
+    gstPercent: { type: Number, default: 0 }, // 0, 5, 12, 18, 28
     taxIncl: { type: Boolean, default: false },
-    demoQty: { type: Number, default: 1 },
-    italic: { type: Boolean, default: false },
     sortOrder: { type: Number, default: 0 },
+    deletedAt: { type: Date, default: null, index: true },
   },
   { timestamps: true }
 );
+
+productSchema.index({ shopId: 1, name: 1 });
+productSchema.index({ shopId: 1, category: 1 });
 
 export default mongoose.model("Product", productSchema);

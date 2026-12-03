@@ -1,51 +1,87 @@
 import mongoose from "mongoose";
 
-const lineSchema = new mongoose.Schema(
+const invoiceItemSchema = new mongoose.Schema(
   {
-    id: String,
-    pid: String,
-    name: String,
-    code: String,
-    category: String,
-    categoryKey: String,
-    hsn: { type: String, default: "8415" },
+    productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product", default: null },
+    name: { type: String, required: true, trim: true },
+    nameHindi: { type: String, default: "" },
+    code: { type: String, default: "" },
+    category: { type: String, default: "" },
+    hsn: { type: String, default: "" },
     unit: { type: String, default: "Nos" },
     qty: { type: Number, default: 1 },
-    rate: { type: Number, default: 0 },
-    disc: { type: Number, default: 0 },
-    gst: { type: Number, default: 18 },
+    rate: { type: Number, default: 0 }, // integer paise
+    discPercent: { type: Number, default: 0 },
+    gstPercent: { type: Number, default: 0 },
     taxIncl: { type: Boolean, default: false },
-    italic: { type: Boolean, default: false },
+    taxable: { type: Number, default: 0 }, // integer paise
+    taxAmount: { type: Number, default: 0 }, // integer paise
+    total: { type: Number, default: 0 }, // integer paise
   },
   { _id: false }
 );
 
 const invoiceSchema = new mongoose.Schema(
   {
-    companyId: {
+    shopId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Company",
+      ref: "Shop",
       required: true,
       index: true,
     },
-    templateType: {
+    series: { type: String, default: "INV", trim: true },
+    number: { type: Number, required: true },
+    invoiceNumber: { type: String, required: true, trim: true },
+    type: {
       type: String,
-      enum: ["glam_po", "detailed_4page_po"],
-      default: "glam_po",
+      enum: ["gst_invoice", "simple_bill", "quotation", "purchase_order", "credit_note"],
+      default: "simple_bill",
     },
-    invoiceNumber: { type: String, default: "" },
-    invoiceDate: { type: String, default: "" },
-    documentTitle: { type: String, default: "PURCHASE ORDER" },
-    buyer: { type: mongoose.Schema.Types.Mixed, default: {} },
-    vendor: { type: mongoose.Schema.Types.Mixed, default: {} },
-    consignee: { type: mongoose.Schema.Types.Mixed, default: {} },
-    poMeta: { type: mongoose.Schema.Types.Mixed, default: {} },
-    signatories: { type: [mongoose.Schema.Types.Mixed], default: [] },
-    lines: { type: [lineSchema], default: [] },
-    total: { type: Number, default: 0 },
-    isDemoSeed: { type: Boolean, default: false },
+    date: { type: Date, default: Date.now },
+    dueDate: { type: Date, default: null },
+    customerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+      default: null,
+    },
+    customerSnapshot: {
+      name: { type: String, default: "Walk-in Customer" },
+      phone: { type: String, default: "" },
+      address: { type: String, default: "" },
+      gstin: { type: String, default: "" },
+      state: { type: String, default: "" },
+      stateCode: { type: String, default: "" },
+    },
+    items: { type: [invoiceItemSchema], default: [] },
+    subtotal: { type: Number, default: 0 }, // integer paise
+    discountTotal: { type: Number, default: 0 }, // integer paise
+    billDiscount: { type: Number, default: 0 }, // integer paise
+    taxBreakdown: {
+      cgst: { type: Number, default: 0 }, // integer paise
+      sgst: { type: Number, default: 0 }, // integer paise
+      igst: { type: Number, default: 0 }, // integer paise
+      totalTax: { type: Number, default: 0 }, // integer paise
+    },
+    total: { type: Number, default: 0 }, // integer paise
+    paid: { type: Number, default: 0 }, // integer paise
+    balance: { type: Number, default: 0 }, // integer paise
+    status: {
+      type: String,
+      enum: ["paid", "partial", "pending", "overdue", "cancelled"],
+      default: "pending",
+    },
+    isFinalized: { type: Boolean, default: false },
+    cancelledAt: { type: Date, default: null },
+    creditNoteForId: { type: mongoose.Schema.Types.ObjectId, ref: "Invoice", default: null },
+    notes: { type: String, default: "" },
+    deletedAt: { type: Date, default: null, index: true },
   },
   { timestamps: true }
 );
+
+invoiceSchema.index({ shopId: 1, date: -1 });
+invoiceSchema.index({ shopId: 1, status: 1 });
+invoiceSchema.index({ shopId: 1, customerId: 1 });
+invoiceSchema.index({ shopId: 1, series: 1, number: 1 }, { unique: true });
 
 export default mongoose.model("Invoice", invoiceSchema);

@@ -1,0 +1,343 @@
+import Customer from "../models/Customer.js";
+import Invoice from "../models/Invoice.js";
+import Shop from "../models/Shop.js";
+import { logAudit } from "../services/auditService.js";
+import { getNextInvoiceNumber, SERIES_BY_TYPE } from "../services/counterService.js";
+import { computeInvoicePaise, deriveInvoiceStatus } from "../utils/money.js";
+
+export async function listInvoices(req, res, next) {
+  try {
+    const invoices = await Invoice.find(req.shopFilter)
+      .sort({ date: -1, createdAt: -1 })
+      .limit(100);
+    res.json(invoices);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getInvoice(req, res, next) {
+  try {
+    const invoice = await Invoice.findOne({ _id: req.params.id, ...req.shopFilter });
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+    res.json(invoice);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function resolveCustomerSnapshot(shopId, customerId, fallbackSnapshot = {}) {
+  if (customerId) {
+    const cust = await Customer.findOne({ _id: customerId, shopId, deletedAt: null });
+    if (!cust) {
+      const err = new Error("Customer not found in your shop");
+      err.status = 404;
+      throw err;
+    }
+    return {
+      customerId: cust._id,
+      customerSnapshot: {
+        name: cust.name,
+        phone: cust.phone || "",
+        address: cust.address || "",
+        gstin: cust.gstin || "",
+        state: cust.state || "",
+        stateCode: cust.stateCode || "",
+      },
+    };
+  }
+  return {
+    customerId: null,
+    customerSnapshot: {
+      name: fallbackSnapshot?.name?.trim() || "Walk-in Customer",
+      phone: fallbackSnapshot?.phone || "",
+      address: fallbackSnapshot?.address || "",
+      gstin: fallbackSnapshot?.gstin || "",
+      state: fallbackSnapshot?.state || "",
+      stateCode: fallbackSnapshot?.stateCode || "",
+    },
+  };
+}
+
+export async function createInvoice(req, res, next) {
+  try {
+    const shop = await Shop.findOne({ _id: req.auth.shopId, deletedAt: null });
+    if (!shop) return res.status(404).json({ error: "Shop not found" });
+
+    const {
+      type = shop.gstEnabled ? "gst_invoice" : "simple_bill",
+      date,
+      dueDate,
+      customerId,
+      customerSnapshot: rawSnap,
+      items = [],
+      billDiscount = 0,
+      notes = "",
+      isFinalized = false,
+      paid = 0,
+    } = req.body;
+
+    const { customerId: resolvedCustId, customerSnapshot } = await resolveCustomerSnapshot(
+      req.auth.shopId,
+      customerId,
+      rawSnap
+    );
+
+    const gstApplies =
+      type === "gst_invoice" || (type !== "simple_bill" && shop.gstEnabled);
+
+    const calc = computeInvoicePaise({
+      items,
+      shopState: shop.state,
+      customerState: customerSnapshot.state,
+      gstEnabled: gstApplies,
+      billDiscountPaise: billDiscount,
+    });
+
+    const series = SERIES_BY_TYPE[type] || "BILL";
+    const { number, invoiceNumber } = await getNextInvoiceNumber(req.auth.shopId, series);
+
+    const paidPaise = Math.max(0, Math.min(calc.total, Math.trunc(Number(paid) || 0)));
+    const balance = Math.max(0, calc.total - paidPaise);
+    const status = deriveInvoiceStatus({
+      total: calc.total,
+      paid: paidPaise,
+      dueDate,
+      cancelledAt: null,
+    });
+
+    const invoice = await Invoice.create({
+      shopId: req.auth.shopId,
+      series,
+      number,
+      invoiceNumber,
+      type,
+      date: date ? new Date(date) : new Date(),
+      dueDate: dueDate ? new Date(dueDate) : null,
+      customerId: resolvedCustId,
+      customerSnapshot,
+      items: calc.items,
+      subtotal: calc.subtotal,
+      discountTotal: calc.discountTotal,
+      billDiscount: Math.trunc(Number(billDiscount) || 0),
+      taxBreakdown: calc.taxBreakdown,
+      total: calc.total,
+      paid: paidPaise,
+      balance,
+      status,
+      isFinalized: Boolean(isFinalized),
+      notes,
+      deletedAt: null,
+    });
+
+    await logAudit({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      action: "create",
+      entityType: "invoice",
+      entityId: invoice._id,
+      details: { invoiceNumber, type, total: calc.total },
+    });
+
+    res.status(201).json(invoice);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function updateInvoice(req, res, next) {
+  try {
+    const existing = await Invoice.findOne({ _id: req.params.id, ...req.shopFilter });
+    if (!existing) return res.status(404).json({ error: "Invoice not found" });
+
+    if (existing.cancelledAt) {
+      return res.status(400).json({ error: "Cancelled invoices cannot be edited" });
+    }
+    if (existing.isFinalized && existing.type === "gst_invoice") {
+      return res.status(400).json({
+        error: "Finalized GST invoices cannot be edited. Cancel and issue a credit note instead.",
+      });
+    }
+
+    const shop = await Shop.findOne({ _id: req.auth.shopId, deletedAt: null });
+    const {
+      type = existing.type,
+      date = existing.date,
+      dueDate = existing.dueDate,
+      customerId = existing.customerId,
+      customerSnapshot: rawSnap = existing.customerSnapshot,
+      items = existing.items,
+      billDiscount = existing.billDiscount,
+      notes = existing.notes,
+      isFinalized = existing.isFinalized,
+    } = req.body;
+
+    const { customerId: resolvedCustId, customerSnapshot } = await resolveCustomerSnapshot(
+      req.auth.shopId,
+      customerId,
+      rawSnap
+    );
+
+    const gstApplies =
+      type === "gst_invoice" || (type !== "simple_bill" && shop?.gstEnabled);
+
+    const calc = computeInvoicePaise({
+      items,
+      shopState: shop?.state,
+      customerState: customerSnapshot.state,
+      gstEnabled: gstApplies,
+      billDiscountPaise: billDiscount,
+    });
+
+    const paidPaise = existing.paid || 0;
+    const balance = Math.max(0, calc.total - paidPaise);
+    const status = deriveInvoiceStatus({
+      total: calc.total,
+      paid: paidPaise,
+      dueDate,
+      cancelledAt: null,
+    });
+
+    existing.type = type;
+    existing.date = date ? new Date(date) : existing.date;
+    existing.dueDate = dueDate ? new Date(dueDate) : null;
+    existing.customerId = resolvedCustId;
+    existing.customerSnapshot = customerSnapshot;
+    existing.items = calc.items;
+    existing.subtotal = calc.subtotal;
+    existing.discountTotal = calc.discountTotal;
+    existing.billDiscount = Math.trunc(Number(billDiscount) || 0);
+    existing.taxBreakdown = calc.taxBreakdown;
+    existing.total = calc.total;
+    existing.balance = balance;
+    existing.status = status;
+    existing.isFinalized = Boolean(isFinalized);
+    existing.notes = notes;
+    await existing.save();
+
+    await logAudit({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      action: "update",
+      entityType: "invoice",
+      entityId: existing._id,
+      details: { invoiceNumber: existing.invoiceNumber, total: calc.total },
+    });
+
+    res.json(existing);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function finalizeInvoice(req, res, next) {
+  try {
+    const invoice = await Invoice.findOne({ _id: req.params.id, ...req.shopFilter });
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+    if (invoice.cancelledAt) {
+      return res.status(400).json({ error: "Cancelled invoice cannot be finalized" });
+    }
+    invoice.isFinalized = true;
+    await invoice.save();
+
+    await logAudit({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      action: "finalize",
+      entityType: "invoice",
+      entityId: invoice._id,
+      details: { invoiceNumber: invoice.invoiceNumber },
+    });
+
+    res.json(invoice);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function cancelInvoice(req, res, next) {
+  try {
+    const invoice = await Invoice.findOne({ _id: req.params.id, ...req.shopFilter });
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+    if (invoice.cancelledAt) {
+      return res.status(400).json({ error: "Invoice is already cancelled" });
+    }
+
+    invoice.cancelledAt = new Date();
+    invoice.status = "cancelled";
+    await invoice.save();
+
+    let creditNote = null;
+    if (invoice.isFinalized && invoice.type === "gst_invoice") {
+      const { series, number, invoiceNumber } = await getNextInvoiceNumber(req.auth.shopId, "CN");
+      creditNote = await Invoice.create({
+        shopId: req.auth.shopId,
+        series,
+        number,
+        invoiceNumber,
+        type: "credit_note",
+        date: new Date(),
+        customerId: invoice.customerId,
+        customerSnapshot: invoice.customerSnapshot,
+        items: invoice.items,
+        subtotal: invoice.subtotal,
+        discountTotal: invoice.discountTotal,
+        billDiscount: invoice.billDiscount,
+        taxBreakdown: invoice.taxBreakdown,
+        total: invoice.total,
+        paid: invoice.total,
+        balance: 0,
+        status: "paid",
+        isFinalized: true,
+        creditNoteForId: invoice._id,
+        notes: `Credit Note against cancelled ${invoice.invoiceNumber}`,
+        deletedAt: null,
+      });
+    }
+
+    await logAudit({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      action: "cancel",
+      entityType: "invoice",
+      entityId: invoice._id,
+      details: {
+        invoiceNumber: invoice.invoiceNumber,
+        creditNoteId: creditNote?._id || null,
+      },
+    });
+
+    res.json({ invoice, creditNote });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteInvoice(req, res, next) {
+  try {
+    const invoice = await Invoice.findOne({ _id: req.params.id, ...req.shopFilter });
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+
+    if (invoice.isFinalized && invoice.type === "gst_invoice") {
+      return res.status(400).json({
+        error: "Finalized GST invoices cannot be deleted. Cancel and issue a credit note instead.",
+      });
+    }
+
+    invoice.deletedAt = new Date();
+    await invoice.save();
+
+    await logAudit({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      action: "delete",
+      entityType: "invoice",
+      entityId: invoice._id,
+      details: { invoiceNumber: invoice.invoiceNumber },
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+}
