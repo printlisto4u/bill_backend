@@ -1,7 +1,9 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { fileURLToPath } from "url";
+import { env } from "../config/env.js";
 import Shop from "../models/Shop.js";
 import TemplateUpload from "../models/TemplateUpload.js";
 import BillTemplate from "../models/BillTemplate.js";
@@ -22,7 +24,9 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const PRIVATE_DIR = path.resolve(__dirname, "..", "private_uploads");
+const PRIVATE_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "bill_private_uploads")
+  : path.resolve(__dirname, "..", "private_uploads");
 
 const PLAN_LIMITS = {
   free: { uploadsPerMonth: 5, templates: 3 },
@@ -67,23 +71,32 @@ export async function uploadBillForTemplate(req, res, next) {
     const { buffer: cleanedBuf } = await preprocessBillImage(req.file.buffer, req.file.mimetype);
     const cleanedPath = await savePrivateBuffer(cleanedBuf, req.auth.shopId, "cleaned");
 
+    let publicOrSignedUrl = signAssetUrl(cleanedPath, req.auth.shopId);
+    if (env.storageProvider === "cloudinary") {
+      const up = await uploadImageBuffer(cleanedBuf, {
+        folder: `templates/${req.auth.shopId}`,
+        originalName: "bill-cleaned.png",
+        mimeType: "image/png",
+      });
+      publicOrSignedUrl = up.url;
+    }
+
     const uploadDoc = await TemplateUpload.create({
       shopId: req.auth.shopId,
       originalFileUrl: cleanedPath,
       cleanedImageUrl: cleanedPath,
+      previewCloudUrl: env.storageProvider === "cloudinary" ? publicOrSignedUrl : "",
       fileType: req.file.mimetype,
       status: "uploaded",
       recommendedMode: "overlay",
       deletedAt: null,
     });
 
-    const signedImageUrl = signAssetUrl(cleanedPath, req.auth.shopId);
-
     res.status(201).json({
       uploadId: uploadDoc._id,
       status: uploadDoc.status,
       recommendedMode: uploadDoc.recommendedMode,
-      signedImageUrl,
+      signedImageUrl: publicOrSignedUrl,
     });
   } catch (err) {
     next(err);
