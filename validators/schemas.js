@@ -55,6 +55,24 @@ export const billSettingsSchema = z.object({
   showBankDetails: z.boolean().optional(),
   showSignature: z.boolean().optional(),
   showStamp: z.boolean().optional(),
+  signatories: z
+    .array(
+      z.object({
+        role: z.string().optional().default("Authorised Signatory"),
+        dept: z.string().optional().default(""),
+        name: z.string().optional().default(""),
+        signatureUrl: z.string().optional().default(""),
+      })
+    )
+    .optional(),
+  extraPages: z
+    .array(
+      z.object({
+        title: z.string().optional().default(""),
+        content: z.string().optional().default(""),
+      })
+    )
+    .optional(),
 });
 
 export const updateShopSchema = z.object({

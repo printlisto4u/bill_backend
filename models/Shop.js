@@ -54,6 +54,26 @@ const billSettingsSchema = new mongoose.Schema(
     showBankDetails: { type: Boolean, default: true },
     showSignature: { type: Boolean, default: true },
     showStamp: { type: Boolean, default: false },
+    signatories: {
+      type: [
+        {
+          role: { type: String, default: "Authorised Signatory" },
+          dept: { type: String, default: "" },
+          name: { type: String, default: "" },
+          signatureUrl: { type: String, default: "" },
+        },
+      ],
+      default: [],
+    },
+    extraPages: {
+      type: [
+        {
+          title: { type: String, default: "" },
+          content: { type: String, default: "" },
+        },
+      ],
+      default: [],
+    },
   },
   { _id: false }
 );
