@@ -39,7 +39,7 @@ const authLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: "Too many OTP attempts. Please try again in 15 minutes." },
+  message: { error: "Too many login attempts. Please try again in 15 minutes." },
 });
 
 const apiLimiter = rateLimit({

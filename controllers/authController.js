@@ -1,14 +1,11 @@
 import Shop from "../models/Shop.js";
 import User from "../models/User.js";
-import { env } from "../config/env.js";
 import {
-  generateOtp,
   hashSecret,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
 } from "../services/authService.js";
-import { getSmsProvider } from "../services/smsService.js";
 
 function normalizePhone(raw) {
   const digits = String(raw || "").replace(/\D/g, "");
@@ -17,7 +14,7 @@ function normalizePhone(raw) {
   return digits;
 }
 
-export async function requestOtp(req, res, next) {
+export async function login(req, res, next) {
   try {
     const phone = normalizePhone(req.body.phone);
     if (!/^[6-9]\d{9}$/.test(phone)) {
@@ -25,11 +22,10 @@ export async function requestOtp(req, res, next) {
     }
 
     let user = await User.findOne({ phone, deletedAt: null });
-    let isNewUser = false;
+    let shop = null;
 
     if (!user) {
-      isNewUser = true;
-      const shop = await Shop.create({
+      shop = await Shop.create({
         name: req.body.shopName?.trim() || "My Shop",
         phone,
         onboardingCompleted: false,
@@ -41,48 +37,11 @@ export async function requestOtp(req, res, next) {
         role: "owner",
         language: req.body.language === "hi" ? "hi" : "en",
       });
-    }
-
-    const otp = generateOtp();
-    user.otpHash = hashSecret(otp);
-    user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    await user.save();
-
-    await getSmsProvider().sendOtp(phone, otp);
-
-    const payload = {
-      ok: true,
-      message: "OTP sent successfully",
-      isNewUser,
-    };
-    if (env.otpDevMode) {
-      payload.devOtp = otp;
-    }
-    res.json(payload);
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function verifyOtp(req, res, next) {
-  try {
-    const phone = normalizePhone(req.body.phone);
-    const otp = String(req.body.otp || "").trim();
-
-    const user = await User.findOne({ phone, deletedAt: null });
-    if (!user || !user.otpHash || !user.otpExpiresAt) {
-      return res.status(400).json({ error: "OTP not requested or expired" });
-    }
-    if (user.otpExpiresAt < new Date()) {
-      return res.status(400).json({ error: "OTP has expired. Please request a new one." });
-    }
-    if (hashSecret(otp) !== user.otpHash) {
-      return res.status(400).json({ error: "Invalid OTP" });
-    }
-
-    const shop = await Shop.findOne({ _id: user.shopId, deletedAt: null });
-    if (!shop) {
-      return res.status(404).json({ error: "Shop not found" });
+    } else {
+      shop = await Shop.findOne({ _id: user.shopId, deletedAt: null });
+      if (!shop) {
+        return res.status(404).json({ error: "Shop not found" });
+      }
     }
 
     const accessToken = signAccessToken(user);

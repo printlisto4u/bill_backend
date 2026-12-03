@@ -1,14 +1,9 @@
 import { z } from "zod";
 
-export const requestOtpSchema = z.object({
+export const loginSchema = z.object({
   phone: z.string().min(10, "Mobile number is required"),
   shopName: z.string().max(120).optional(),
   language: z.enum(["en", "hi"]).optional(),
-});
-
-export const verifyOtpSchema = z.object({
-  phone: z.string().min(10),
-  otp: z.string().length(6, "Enter 6-digit OTP"),
 });
 
 export const refreshSchema = z.object({
