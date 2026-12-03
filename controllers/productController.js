@@ -13,13 +13,50 @@ const SAMPLE_CSV = [
 export async function listProducts(req, res, next) {
   try {
     const q = String(req.query.q || "").trim();
+    const category = String(req.query.category || "").trim();
+    const { page, limit, paginated } = req.query;
     const filter = { ...req.shopFilter };
+    if (category && category !== "all") {
+      filter.category = category;
+    }
     if (q) {
       const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
       filter.$or = [{ name: rx }, { nameHindi: rx }, { code: rx }, { category: rx }];
     }
+
+    if (paginated === "true" || page !== undefined) {
+      const pageNum = Math.max(1, parseInt(page || "1", 10));
+      const limitNum = Math.min(100, Math.max(5, parseInt(limit || "25", 10)));
+      const skip = (pageNum - 1) * limitNum;
+      const [items, total] = await Promise.all([
+        Product.find(filter).sort({ sortOrder: 1, name: 1 }).skip(skip).limit(limitNum),
+        Product.countDocuments(filter),
+      ]);
+      return res.json({
+        items,
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      });
+    }
+
     const products = await Product.find(filter).sort({ sortOrder: 1, name: 1 });
     res.json(products);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function bulkDeleteProducts(req, res, next) {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    if (!ids.length) return res.status(400).json({ error: "No products selected" });
+    const result = await Product.updateMany(
+      { _id: { $in: ids }, ...req.shopFilter },
+      { $set: { deletedAt: new Date() } }
+    );
+    res.json({ ok: true, deletedCount: result.modifiedCount });
   } catch (err) {
     next(err);
   }

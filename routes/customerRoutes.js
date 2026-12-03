@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  bulkDeleteCustomers,
   createCustomer,
   deleteCustomer,
   listCustomers,
@@ -15,6 +16,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.get("/", listCustomers);
+router.post("/bulk-delete", requireRole("owner"), bulkDeleteCustomers);
 router.post("/", validate(customerSchema), createCustomer);
 router.put("/:id", validate(customerSchema.partial()), updateCustomer);
 router.delete("/:id", requireRole("owner"), deleteCustomer);

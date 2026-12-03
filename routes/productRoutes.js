@@ -1,6 +1,7 @@
 import express from "express";
 import multer from "multer";
 import {
+  bulkDeleteProducts,
   createProduct,
   deleteProduct,
   downloadSampleCsv,
@@ -24,6 +25,7 @@ router.get("/sample-csv", downloadSampleCsv);
 router.use(requireAuth);
 
 router.get("/", listProducts);
+router.post("/bulk-delete", requireRole("owner"), bulkDeleteProducts);
 router.post("/", validate(productSchema), createProduct);
 router.post("/import", upload.single("file"), importProducts);
 router.put("/:id", validate(productSchema.partial()), updateProduct);

@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  bulkDeleteInvoices,
   cancelInvoice,
   createInvoice,
   deleteInvoice,
@@ -18,6 +19,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.get("/", listInvoices);
+router.post("/bulk-delete", requireRole("owner"), bulkDeleteInvoices);
 router.get("/:id", getInvoice);
 router.post("/", validate(invoiceSchema), createInvoice);
 router.put("/:id", validate(invoiceSchema.partial()), updateInvoice);

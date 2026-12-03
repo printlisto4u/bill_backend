@@ -7,10 +7,88 @@ import { computeInvoicePaise, deriveInvoiceStatus } from "../utils/money.js";
 
 export async function listInvoices(req, res, next) {
   try {
-    const invoices = await Invoice.find(req.shopFilter)
+    const filter = { ...req.shopFilter };
+    const { q, status, type, month, from, to, page, limit, paginated } = req.query;
+
+    if (status && status !== "all") filter.status = status;
+    if (type && type !== "all") filter.type = type;
+
+    if (month && /^\d{4}-\d{2}$/.test(month)) {
+      const [y, m] = month.split("-").map(Number);
+      filter.date = {
+        $gte: new Date(y, m - 1, 1),
+        $lt: new Date(y, m, 1),
+      };
+    } else if (from || to) {
+      filter.date = {};
+      if (from) filter.date.$gte = new Date(from);
+      if (to) {
+        const end = new Date(to);
+        end.setHours(23, 59, 59, 999);
+        filter.date.$lte = end;
+      }
+    }
+
+    if (q && String(q).trim()) {
+      const rx = new RegExp(String(q).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      filter.$or = [
+        { invoiceNumber: rx },
+        { "customerSnapshot.name": rx },
+        { "customerSnapshot.phone": rx },
+      ];
+    }
+
+    if (paginated === "true" || page !== undefined) {
+      const pageNum = Math.max(1, parseInt(page || "1", 10));
+      const limitNum = Math.min(100, Math.max(5, parseInt(limit || "20", 10)));
+      const skip = (pageNum - 1) * limitNum;
+
+      const [items, total] = await Promise.all([
+        Invoice.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limitNum),
+        Invoice.countDocuments(filter),
+      ]);
+
+      return res.json({
+        items,
+        total,
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      });
+    }
+
+    const invoices = await Invoice.find(filter)
       .sort({ date: -1, createdAt: -1 })
       .limit(100);
     res.json(invoices);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function bulkDeleteInvoices(req, res, next) {
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    if (!ids.length) return res.status(400).json({ error: "No invoices selected" });
+
+    const result = await Invoice.updateMany(
+      {
+        _id: { $in: ids },
+        ...req.shopFilter,
+        $nor: [{ isFinalized: true, type: "gst_invoice" }],
+      },
+      { $set: { deletedAt: new Date() } }
+    );
+
+    await logAudit({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      action: "delete",
+      entityType: "invoice",
+      details: { bulkIdsCount: ids.length, deletedCount: result.modifiedCount },
+    });
+
+    res.json({ ok: true, deletedCount: result.modifiedCount });
   } catch (err) {
     next(err);
   }
