@@ -55,16 +55,18 @@ export const visionExtractionSchema = z.object({
 });
 
 export const DEFAULT_OVERLAY_FIELDS = [
-  { key: "invoiceNumber", label: "Bill No", xPct: 72, yPct: 14, wPct: 22, hPct: 4, fontSize: 12, align: "right" },
-  { key: "date", label: "Date", xPct: 72, yPct: 19, wPct: 22, hPct: 4, fontSize: 12, align: "right" },
-  { key: "customerName", label: "Customer Name", xPct: 8, yPct: 23, wPct: 55, hPct: 4, fontSize: 12, align: "left" },
-  { key: "customerPhone", label: "Customer Phone", xPct: 8, yPct: 28, wPct: 40, hPct: 4, fontSize: 11, align: "left" },
-  { key: "itemsTable", label: "Items Table", xPct: 6, yPct: 34, wPct: 88, hPct: 38, fontSize: 11, align: "left" },
-  { key: "subtotal", label: "Subtotal", xPct: 70, yPct: 74, wPct: 24, hPct: 4, fontSize: 12, align: "right" },
-  { key: "gst", label: "GST", xPct: 70, yPct: 79, wPct: 24, hPct: 4, fontSize: 12, align: "right" },
-  { key: "total", label: "Grand Total", xPct: 70, yPct: 84, wPct: 24, hPct: 5, fontSize: 14, align: "right" },
-  { key: "totalInWords", label: "Amount in Words", xPct: 8, yPct: 84, wPct: 58, hPct: 5, fontSize: 11, align: "left" },
-  { key: "signature", label: "Signature", xPct: 70, yPct: 91, wPct: 24, hPct: 6, fontSize: 11, align: "center" },
+  { key: "shopLogo", label: "Shop Logo", pageIndex: 0, xPct: 4, yPct: 3, wPct: 22, hPct: 9, fontSize: 12, align: "left", maskBg: true },
+  { key: "shopName", label: "Shop Name", pageIndex: 0, xPct: 27, yPct: 4, wPct: 42, hPct: 7, fontSize: 16, align: "left", maskBg: true },
+  { key: "invoiceNumber", label: "Bill No", pageIndex: 0, xPct: 72, yPct: 5, wPct: 24, hPct: 4, fontSize: 11, align: "right", maskBg: true },
+  { key: "date", label: "Date", pageIndex: 0, xPct: 72, yPct: 9, wPct: 24, hPct: 4, fontSize: 11, align: "right", maskBg: true },
+  { key: "customerName", label: "Customer Name", pageIndex: 0, xPct: 6, yPct: 33, wPct: 42, hPct: 5, fontSize: 12, align: "left", maskBg: true },
+  { key: "customerPhone", label: "Customer Phone", pageIndex: 0, xPct: 6, yPct: 39, wPct: 42, hPct: 4, fontSize: 11, align: "left", maskBg: true },
+  { key: "itemsTable", label: "Items Table", pageIndex: 0, xPct: 5, yPct: 51, wPct: 90, hPct: 26, fontSize: 11, align: "left", maskBg: true },
+  { key: "subtotal", label: "Subtotal", pageIndex: 0, xPct: 70, yPct: 78, wPct: 24, hPct: 4, fontSize: 11, align: "right", maskBg: true },
+  { key: "gst", label: "GST", pageIndex: 0, xPct: 70, yPct: 82, wPct: 24, hPct: 4, fontSize: 11, align: "right", maskBg: true },
+  { key: "total", label: "Grand Total", pageIndex: 0, xPct: 70, yPct: 86, wPct: 24, hPct: 5, fontSize: 13, align: "right", maskBg: true },
+  { key: "totalInWords", label: "Amount in Words", pageIndex: 0, xPct: 6, yPct: 86, wPct: 60, hPct: 5, fontSize: 11, align: "left", maskBg: true },
+  { key: "signature", label: "Signature", pageIndex: 0, xPct: 70, yPct: 92, wPct: 24, hPct: 5, fontSize: 11, align: "center", maskBg: true },
 ];
 
 /**

@@ -10,6 +10,10 @@ const templateUploadSchema = new mongoose.Schema(
     },
     originalFileUrl: { type: String, default: "" },
     cleanedImageUrl: { type: String, default: "" },
+    pages: {
+      type: [{ pageIndex: Number, cleanedImageUrl: String, signedImageUrl: String }],
+      default: [],
+    },
     fileType: { type: String, default: "image/png" },
     status: {
       type: String,

@@ -4,12 +4,14 @@ const overlayFieldSchema = new mongoose.Schema(
   {
     key: { type: String, required: true },
     label: { type: String, default: "" },
+    pageIndex: { type: Number, default: 0 },
     xPct: { type: Number, required: true },
     yPct: { type: Number, required: true },
     wPct: { type: Number, required: true },
     hPct: { type: Number, required: true },
     fontSize: { type: Number, default: 12 },
     align: { type: String, enum: ["left", "center", "right"], default: "left" },
+    maskBg: { type: Boolean, default: true },
   },
   { _id: false }
 );
@@ -36,6 +38,10 @@ const billTemplateSchema = new mongoose.Schema(
     settings: { type: mongoose.Schema.Types.Mixed, default: null },
     overlayConfig: {
       backgroundUrl: { type: String, default: "" },
+      pages: {
+        type: [{ pageIndex: Number, backgroundUrl: String }],
+        default: [],
+      },
       paperSize: { type: String, enum: ["A4", "A5"], default: "A4" },
       printDataOnly: { type: Boolean, default: false },
       fields: { type: [overlayFieldSchema], default: [] },

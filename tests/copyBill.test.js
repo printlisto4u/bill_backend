@@ -50,10 +50,10 @@ describe("Overlay coordinate scaling across A4 and A5", () => {
     const totalA4 = a4.find((f) => f.key === "total");
     const totalA5 = a5.find((f) => f.key === "total");
 
-    expect(totalA4.px.left).toBe(Math.round(0.7 * 595));
-    expect(totalA5.px.left).toBe(Math.round(0.7 * 420));
-    expect(totalA4.px.top).toBe(Math.round(0.84 * 842));
-    expect(totalA5.px.top).toBe(Math.round(0.84 * 595));
+    expect(totalA4.px.left).toBe(Math.round((totalA4.xPct / 100) * 595));
+    expect(totalA5.px.left).toBe(Math.round((totalA5.xPct / 100) * 420));
+    expect(totalA4.px.top).toBe(Math.round((totalA4.yPct / 100) * 842));
+    expect(totalA5.px.top).toBe(Math.round((totalA5.yPct / 100) * 595));
   });
 });
 

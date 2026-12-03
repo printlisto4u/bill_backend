@@ -28,7 +28,15 @@ router.get("/asset", serveSignedAsset);
 
 router.use(requireAuth);
 
-router.post("/upload", requireRole("owner"), upload.single("file"), uploadBillForTemplate);
+router.post(
+  "/upload",
+  requireRole("owner"),
+  upload.fields([
+    { name: "file", maxCount: 1 },
+    { name: "files", maxCount: 10 },
+  ]),
+  uploadBillForTemplate
+);
 router.post("/:id/analyze", requireRole("owner"), analyzeUpload);
 router.get("/:id/status", getUploadStatus);
 

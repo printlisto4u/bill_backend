@@ -46,9 +46,25 @@ async function savePrivateBuffer(buffer, shopId, prefix = "bill") {
 
 export async function uploadBillForTemplate(req, res, next) {
   try {
-    const check = validateUploadFile(req.file);
-    if (!check.ok) {
-      return res.status(400).json({ error: check.error });
+    const uploadedFiles = req.files?.files?.length
+      ? req.files.files
+      : req.files?.file?.length
+      ? req.files.file
+      : req.file
+      ? [req.file]
+      : [];
+
+    if (!uploadedFiles.length) {
+      return res.status(400).json({
+        error: "Please select a photo or PDF / कृपया बिल की फोटो या PDF चुनें",
+      });
+    }
+
+    for (const f of uploadedFiles) {
+      const check = validateUploadFile(f);
+      if (!check.ok) {
+        return res.status(400).json({ error: check.error });
+      }
     }
 
     const shop = await Shop.findOne({ _id: req.auth.shopId, deletedAt: null });
@@ -68,25 +84,35 @@ export async function uploadBillForTemplate(req, res, next) {
       });
     }
 
-    const { buffer: cleanedBuf } = await preprocessBillImage(req.file.buffer, req.file.mimetype);
-    const cleanedPath = await savePrivateBuffer(cleanedBuf, req.auth.shopId, "cleaned");
+    const pages = [];
+    for (let i = 0; i < uploadedFiles.length; i++) {
+      const f = uploadedFiles[i];
+      const { buffer: cleanedBuf } = await preprocessBillImage(f.buffer, f.mimetype);
+      const cleanedPath = await savePrivateBuffer(cleanedBuf, req.auth.shopId, `cleaned-p${i + 1}`);
 
-    let publicOrSignedUrl = signAssetUrl(cleanedPath, req.auth.shopId);
-    if (env.storageProvider === "cloudinary") {
-      const up = await uploadImageBuffer(cleanedBuf, {
-        folder: `templates/${req.auth.shopId}`,
-        originalName: "bill-cleaned.png",
-        mimeType: "image/png",
+      let publicOrSignedUrl = signAssetUrl(cleanedPath, req.auth.shopId);
+      if (env.storageProvider === "cloudinary") {
+        const up = await uploadImageBuffer(cleanedBuf, {
+          folder: `templates/${req.auth.shopId}`,
+          originalName: `bill-page${i + 1}.png`,
+          mimeType: "image/png",
+        });
+        publicOrSignedUrl = up.url;
+      }
+
+      pages.push({
+        pageIndex: i,
+        cleanedImageUrl: cleanedPath,
+        signedImageUrl: publicOrSignedUrl,
       });
-      publicOrSignedUrl = up.url;
     }
 
     const uploadDoc = await TemplateUpload.create({
       shopId: req.auth.shopId,
-      originalFileUrl: cleanedPath,
-      cleanedImageUrl: cleanedPath,
-      previewCloudUrl: env.storageProvider === "cloudinary" ? publicOrSignedUrl : "",
-      fileType: req.file.mimetype,
+      originalFileUrl: pages[0].cleanedImageUrl,
+      cleanedImageUrl: pages[0].cleanedImageUrl,
+      pages,
+      fileType: uploadedFiles[0].mimetype,
       status: "uploaded",
       recommendedMode: "overlay",
       deletedAt: null,
@@ -96,7 +122,8 @@ export async function uploadBillForTemplate(req, res, next) {
       uploadId: uploadDoc._id,
       status: uploadDoc.status,
       recommendedMode: uploadDoc.recommendedMode,
-      signedImageUrl: publicOrSignedUrl,
+      signedImageUrl: pages[0].signedImageUrl,
+      pages,
     });
   } catch (err) {
     next(err);
@@ -108,11 +135,22 @@ async function runAnalysisJob(uploadDoc, requestedMode) {
     const fullPath = path.join(PRIVATE_DIR, uploadDoc.cleanedImageUrl);
     const imageBuffer = await fs.promises.readFile(fullPath);
 
+    const overlayPages = (uploadDoc.pages?.length
+      ? uploadDoc.pages
+      : [{ pageIndex: 0, cleanedImageUrl: uploadDoc.cleanedImageUrl, signedImageUrl: "" }]
+    ).map((p) => ({
+      pageIndex: p.pageIndex ?? 0,
+      backgroundUrl:
+        p.signedImageUrl ||
+        signAssetUrl(p.cleanedImageUrl || uploadDoc.cleanedImageUrl, uploadDoc.shopId, 86400 * 30),
+    }));
+
     if (requestedMode === "overlay") {
       uploadDoc.mode = "overlay";
       uploadDoc.status = "ready";
       uploadDoc.overlayConfig = {
-        backgroundUrl: signAssetUrl(uploadDoc.cleanedImageUrl, uploadDoc.shopId, 86400 * 30),
+        backgroundUrl: overlayPages[0]?.backgroundUrl || "",
+        pages: overlayPages,
         paperSize: "A4",
         printDataOnly: false,
         fields: DEFAULT_OVERLAY_FIELDS,
@@ -171,7 +209,8 @@ async function runAnalysisJob(uploadDoc, requestedMode) {
     uploadDoc.extractedJson = extracted;
     uploadDoc.recommendedSettings = mapVisionToBillSettings(extracted, { logoUrl, stampUrl });
     uploadDoc.overlayConfig = {
-      backgroundUrl: signAssetUrl(uploadDoc.cleanedImageUrl, uploadDoc.shopId, 86400 * 30),
+      backgroundUrl: overlayPages[0]?.backgroundUrl || "",
+      pages: overlayPages,
       paperSize: "A4",
       printDataOnly: extracted.isPrePrintedStationery,
       fields: DEFAULT_OVERLAY_FIELDS,
@@ -224,9 +263,12 @@ export async function getUploadStatus(req, res, next) {
       extractedJson: uploadDoc.extractedJson,
       recommendedSettings: uploadDoc.recommendedSettings,
       overlayConfig: uploadDoc.overlayConfig,
-      signedImageUrl: uploadDoc.cleanedImageUrl
-        ? signAssetUrl(uploadDoc.cleanedImageUrl, req.auth.shopId)
-        : "",
+      pages: uploadDoc.pages || [],
+      signedImageUrl:
+        uploadDoc.pages?.[0]?.signedImageUrl ||
+        (uploadDoc.cleanedImageUrl
+          ? signAssetUrl(uploadDoc.cleanedImageUrl, req.auth.shopId)
+          : ""),
       error: uploadDoc.error,
     });
   } catch (err) {
