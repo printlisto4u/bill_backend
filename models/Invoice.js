@@ -62,6 +62,11 @@ const invoiceSchema = new mongoose.Schema(
       igst: { type: Number, default: 0 }, // integer paise
       totalTax: { type: Number, default: 0 }, // integer paise
     },
+    taxMode: {
+      type: String,
+      enum: ["auto", "cgst_sgst", "igst"],
+      default: "auto",
+    },
     total: { type: Number, default: 0 }, // integer paise
     paid: { type: Number, default: 0 }, // integer paise
     balance: { type: Number, default: 0 }, // integer paise

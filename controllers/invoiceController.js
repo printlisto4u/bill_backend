@@ -75,7 +75,6 @@ export async function bulkDeleteInvoices(req, res, next) {
       {
         _id: { $in: ids },
         ...req.shopFilter,
-        $nor: [{ isFinalized: true, type: "gst_invoice" }],
       },
       { $set: { deletedAt: new Date() } }
     );
@@ -149,10 +148,10 @@ export async function createInvoice(req, res, next) {
       customerId,
       customerSnapshot: rawSnap,
       items = [],
+      taxMode = "auto",
       billDiscount = 0,
       customFields = [],
       notes = "",
-      isFinalized = false,
       paid = 0,
     } = req.body;
 
@@ -169,6 +168,9 @@ export async function createInvoice(req, res, next) {
       items,
       shopState: shop.state,
       customerState: customerSnapshot.state,
+      shopStateCode: shop.stateCode,
+      customerStateCode: customerSnapshot.stateCode,
+      taxMode,
       gstEnabled: gstApplies,
       billDiscountPaise: billDiscount,
     });
@@ -208,11 +210,12 @@ export async function createInvoice(req, res, next) {
       discountTotal: calc.discountTotal,
       billDiscount: Math.trunc(Number(billDiscount) || 0),
       taxBreakdown: calc.taxBreakdown,
+      taxMode,
       total: calc.total,
       paid: paidPaise,
       balance,
       status,
-      isFinalized: Boolean(isFinalized),
+      isFinalized: false,
       customFields,
       notes,
       deletedAt: null,
@@ -241,11 +244,6 @@ export async function updateInvoice(req, res, next) {
     if (existing.cancelledAt) {
       return res.status(400).json({ error: "Cancelled invoices cannot be edited" });
     }
-    if (existing.isFinalized && existing.type === "gst_invoice") {
-      return res.status(400).json({
-        error: "Finalized GST invoices cannot be edited. Cancel and issue a credit note instead.",
-      });
-    }
 
     const shop = await Shop.findOne({ _id: req.auth.shopId, deletedAt: null });
     const {
@@ -255,10 +253,11 @@ export async function updateInvoice(req, res, next) {
       customerId = existing.customerId,
       customerSnapshot: rawSnap = existing.customerSnapshot,
       items = existing.items,
+      taxMode = existing.taxMode || "auto",
       billDiscount = existing.billDiscount,
       customFields = existing.customFields,
       notes = existing.notes,
-      isFinalized = existing.isFinalized,
+      paid,
     } = req.body;
 
     const { customerId: resolvedCustId, customerSnapshot } = await resolveCustomerSnapshot(
@@ -274,11 +273,17 @@ export async function updateInvoice(req, res, next) {
       items,
       shopState: shop?.state,
       customerState: customerSnapshot.state,
+      shopStateCode: shop?.stateCode,
+      customerStateCode: customerSnapshot.stateCode,
+      taxMode,
       gstEnabled: gstApplies,
       billDiscountPaise: billDiscount,
     });
 
-    const paidPaise = existing.paid || 0;
+    const paidPaise =
+      paid !== undefined
+        ? Math.max(0, Math.min(calc.total, Math.trunc(Number(paid) || 0)))
+        : existing.paid || 0;
     const balance = Math.max(0, calc.total - paidPaise);
     const status = deriveInvoiceStatus({
       total: calc.total,
@@ -297,10 +302,12 @@ export async function updateInvoice(req, res, next) {
     existing.discountTotal = calc.discountTotal;
     existing.billDiscount = Math.trunc(Number(billDiscount) || 0);
     existing.taxBreakdown = calc.taxBreakdown;
+    existing.taxMode = taxMode;
     existing.total = calc.total;
+    existing.paid = paidPaise;
     existing.balance = balance;
     existing.status = status;
-    existing.isFinalized = Boolean(isFinalized);
+    existing.isFinalized = false;
     existing.customFields = customFields;
     existing.notes = notes;
     await existing.save();
@@ -407,12 +414,6 @@ export async function deleteInvoice(req, res, next) {
   try {
     const invoice = await Invoice.findOne({ _id: req.params.id, ...req.shopFilter });
     if (!invoice) return res.status(404).json({ error: "Invoice not found" });
-
-    if (invoice.isFinalized && invoice.type === "gst_invoice") {
-      return res.status(400).json({
-        error: "Finalized GST invoices cannot be deleted. Cancel and issue a credit note instead.",
-      });
-    }
 
     invoice.deletedAt = new Date();
     await invoice.save();

@@ -156,6 +156,7 @@ export const invoiceSchema = z.object({
     })
     .optional(),
   items: z.array(invoiceItemSchema).min(1, "At least one item is required"),
+  taxMode: z.enum(["auto", "cgst_sgst", "igst"]).optional(),
   billDiscount: z.number().int().min(0).optional(),
   customFields: z
     .array(z.object({ key: z.string(), value: z.string().optional().default("") }))

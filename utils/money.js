@@ -87,12 +87,28 @@ export function computeInvoicePaise({
   items = [],
   shopState = "",
   customerState = "",
+  shopStateCode = "",
+  customerStateCode = "",
+  taxMode = "auto",
   gstEnabled = true,
   billDiscountPaise = 0,
 }) {
-  const s1 = String(shopState || "").trim().toLowerCase();
-  const s2 = String(customerState || "").trim().toLowerCase();
-  const intra = !s1 || !s2 || s1 === s2;
+  let intra = true;
+  if (taxMode === "cgst_sgst") {
+    intra = true;
+  } else if (taxMode === "igst") {
+    intra = false;
+  } else {
+    const c1 = String(shopStateCode || "").trim().replace(/^0+/, "");
+    const c2 = String(customerStateCode || "").trim().replace(/^0+/, "");
+    if (c1 && c2) {
+      intra = c1 === c2;
+    } else {
+      const s1 = String(shopState || "").trim().toLowerCase();
+      const s2 = String(customerState || "").trim().toLowerCase();
+      intra = !s1 || !s2 || s1 === s2;
+    }
+  }
 
   let subtotal = 0;
   let discountTotal = Math.trunc(Number(billDiscountPaise) || 0);
