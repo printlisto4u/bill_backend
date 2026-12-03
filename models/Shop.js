@@ -50,6 +50,7 @@ const billSettingsSchema = new mongoose.Schema(
     },
     upiId: { type: String, default: "" },
     upiName: { type: String, default: "" },
+    qrImageUrl: { type: String, default: "" },
     showUpiQr: { type: Boolean, default: true },
     showBankDetails: { type: Boolean, default: true },
     showSignature: { type: Boolean, default: true },

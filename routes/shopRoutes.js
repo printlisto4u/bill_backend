@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import {
   getShop,
+  seedGlamSuggaPreset,
   updateBillSettings,
   updateShop,
   uploadShopAsset,
@@ -28,5 +29,6 @@ router.put(
   updateBillSettings
 );
 router.post("/upload", requireRole("owner"), upload.single("file"), uploadShopAsset);
+router.post("/seed-glam-sugga", requireRole("owner"), seedGlamSuggaPreset);
 
 export default router;

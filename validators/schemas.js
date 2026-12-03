@@ -51,6 +51,7 @@ export const billSettingsSchema = z.object({
     .optional(),
   upiId: z.string().optional(),
   upiName: z.string().optional(),
+  qrImageUrl: z.string().optional(),
   showUpiQr: z.boolean().optional(),
   showBankDetails: z.boolean().optional(),
   showSignature: z.boolean().optional(),
