@@ -4,9 +4,11 @@ const billSettingsSchema = new mongoose.Schema(
   {
     preset: {
       type: String,
-      enum: ["simple_shop", "glam_po", "detailed_4page_po"],
+      enum: ["simple_shop", "glam_po", "detailed_4page_po", "star_printing"],
       default: "simple_shop",
     },
+    secondaryPhone: { type: String, default: "" },
+    invoicePrefix: { type: String, default: "" },
     logoUrl: { type: String, default: "" },
     stampUrl: { type: String, default: "" },
     signatureUrl: { type: String, default: "" },
@@ -47,6 +49,7 @@ const billSettingsSchema = new mongoose.Schema(
       bankName: { type: String, default: "" },
       accountNumber: { type: String, default: "" },
       ifsc: { type: String, default: "" },
+      branch: { type: String, default: "" },
     },
     upiId: { type: String, default: "" },
     upiName: { type: String, default: "" },

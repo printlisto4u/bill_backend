@@ -16,7 +16,9 @@ export const languageSchema = z.object({
 });
 
 export const billSettingsSchema = z.object({
-  preset: z.enum(["simple_shop", "glam_po", "detailed_4page_po"]).optional(),
+  preset: z.enum(["simple_shop", "glam_po", "detailed_4page_po", "star_printing"]).optional(),
+  secondaryPhone: z.string().optional(),
+  invoicePrefix: z.string().optional(),
   logoUrl: z.string().optional(),
   stampUrl: z.string().optional(),
   signatureUrl: z.string().optional(),
@@ -47,6 +49,7 @@ export const billSettingsSchema = z.object({
       bankName: z.string().optional(),
       accountNumber: z.string().optional(),
       ifsc: z.string().optional(),
+      branch: z.string().optional(),
     })
     .optional(),
   upiId: z.string().optional(),

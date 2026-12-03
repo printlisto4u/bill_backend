@@ -9,9 +9,13 @@ import { connectDB } from "./config/db.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const LOCAL_DIST = path.resolve(__dirname, "..", "bill", "dist");
+const LOCAL_DIST_CANDIDATES = [
+  path.resolve(__dirname, "..", "dist"),
+  path.resolve(__dirname, "..", "bill", "dist"),
+];
+const LOCAL_DIST = LOCAL_DIST_CANDIDATES.find((p) => fs.existsSync(p));
 
-if (fs.existsSync(LOCAL_DIST)) {
+if (LOCAL_DIST) {
   app.use(express.static(LOCAL_DIST));
   app.get(/^\/(?!api|uploads).*/, (_req, res) => {
     res.sendFile(path.join(LOCAL_DIST, "index.html"));

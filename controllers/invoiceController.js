@@ -174,7 +174,15 @@ export async function createInvoice(req, res, next) {
     });
 
     const series = SERIES_BY_TYPE[type] || "BILL";
-    const { number, invoiceNumber } = await getNextInvoiceNumber(req.auth.shopId, series);
+    const customPrefix =
+      type === "gst_invoice" || type === "simple_bill"
+        ? shop.billSettings?.invoicePrefix || ""
+        : "";
+    const { number, invoiceNumber } = await getNextInvoiceNumber(
+      req.auth.shopId,
+      series,
+      customPrefix
+    );
 
     const paidPaise = Math.max(0, Math.min(calc.total, Math.trunc(Number(paid) || 0)));
     const balance = Math.max(0, calc.total - paidPaise);

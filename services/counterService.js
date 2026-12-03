@@ -10,14 +10,18 @@ export const SERIES_BY_TYPE = {
 
 /**
  * Atomically increments and returns the next invoice number for a shop + series.
+ * If customPrefix is provided (e.g. "SCP / 26-27 / "), formats as `${customPrefix}${number}`.
  */
-export async function getNextInvoiceNumber(shopId, series = "INV") {
+export async function getNextInvoiceNumber(shopId, series = "INV", customPrefix = "") {
   const doc = await Counter.findOneAndUpdate(
     { shopId, series },
     { $inc: { lastNumber: 1 } },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
   const number = doc.lastNumber;
-  const invoiceNumber = `${series}-${String(number).padStart(4, "0")}`;
+  const prefix = String(customPrefix || "").trim();
+  const invoiceNumber = prefix
+    ? `${prefix}${prefix.endsWith("/") || prefix.endsWith("-") ? " " : ""}${number}`
+    : `${series}-${String(number).padStart(4, "0")}`;
   return { series, number, invoiceNumber };
 }

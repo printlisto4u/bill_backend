@@ -8,6 +8,7 @@
     "start": "node index.js",
     "dev": "node --watch index.js",
     "seed": "node seed.js",
+    "seed:star": "node seedStarComposer.js",
     "seed:reset": "node seed.js --force",
     "test": "vitest run"
   },
