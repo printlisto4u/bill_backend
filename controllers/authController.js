@@ -21,8 +21,24 @@ export async function login(req, res, next) {
       return res.status(400).json({ error: "Please enter a valid 10-digit Indian mobile number" });
     }
 
+    const mode = req.body.mode;
     let user = await User.findOne({ phone, deletedAt: null });
     let shop = null;
+
+    if (mode === "signup") {
+      if (user) {
+        return res.status(409).json({
+          error: "Account already exists for this mobile number. Please Login.",
+        });
+      }
+      if (!req.body.shopName?.trim()) {
+        return res.status(400).json({ error: "Company / Shop name is required" });
+      }
+    } else if (mode === "login" && !user) {
+      return res.status(404).json({
+        error: "No account found for this mobile number. Please Sign Up first.",
+      });
+    }
 
     if (!user) {
       shop = await Shop.create({

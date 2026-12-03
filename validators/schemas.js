@@ -4,6 +4,7 @@ export const loginSchema = z.object({
   phone: z.string().min(10, "Mobile number is required"),
   shopName: z.string().max(120).optional(),
   language: z.enum(["en", "hi"]).optional(),
+  mode: z.enum(["login", "signup"]).optional(),
 });
 
 export const refreshSchema = z.object({
