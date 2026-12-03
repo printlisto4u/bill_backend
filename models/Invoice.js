@@ -73,6 +73,10 @@ const invoiceSchema = new mongoose.Schema(
     isFinalized: { type: Boolean, default: false },
     cancelledAt: { type: Date, default: null },
     creditNoteForId: { type: mongoose.Schema.Types.ObjectId, ref: "Invoice", default: null },
+    customFields: {
+      type: [{ key: String, value: String }],
+      default: [],
+    },
     notes: { type: String, default: "" },
     deletedAt: { type: Date, default: null, index: true },
   },

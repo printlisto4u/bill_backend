@@ -72,6 +72,7 @@ export async function createInvoice(req, res, next) {
       customerSnapshot: rawSnap,
       items = [],
       billDiscount = 0,
+      customFields = [],
       notes = "",
       isFinalized = false,
       paid = 0,
@@ -126,6 +127,7 @@ export async function createInvoice(req, res, next) {
       balance,
       status,
       isFinalized: Boolean(isFinalized),
+      customFields,
       notes,
       deletedAt: null,
     });
@@ -168,6 +170,7 @@ export async function updateInvoice(req, res, next) {
       customerSnapshot: rawSnap = existing.customerSnapshot,
       items = existing.items,
       billDiscount = existing.billDiscount,
+      customFields = existing.customFields,
       notes = existing.notes,
       isFinalized = existing.isFinalized,
     } = req.body;
@@ -212,6 +215,7 @@ export async function updateInvoice(req, res, next) {
     existing.balance = balance;
     existing.status = status;
     existing.isFinalized = Boolean(isFinalized);
+    existing.customFields = customFields;
     existing.notes = notes;
     await existing.save();
 

@@ -33,6 +33,11 @@ export const billSettingsSchema = z.object({
       unit: z.boolean().optional(),
     })
     .optional(),
+  columnLabels: z.record(z.string()).optional(),
+  fieldLabels: z.record(z.string()).optional(),
+  customFields: z
+    .array(z.object({ key: z.string(), value: z.string().optional().default("") }))
+    .optional(),
   headerText: z.string().optional(),
   footerText: z.string().optional(),
   terms: z.array(z.string()).optional(),
@@ -130,6 +135,9 @@ export const invoiceSchema = z.object({
     .optional(),
   items: z.array(invoiceItemSchema).min(1, "At least one item is required"),
   billDiscount: z.number().int().min(0).optional(),
+  customFields: z
+    .array(z.object({ key: z.string(), value: z.string().optional().default("") }))
+    .optional(),
   notes: z.string().max(1000).optional(),
   isFinalized: z.boolean().optional(),
   paid: z.number().int().min(0).optional(),

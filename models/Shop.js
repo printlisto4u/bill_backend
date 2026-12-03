@@ -21,6 +21,18 @@ const billSettingsSchema = new mongoose.Schema(
       gst: { type: Boolean, default: true },
       unit: { type: Boolean, default: true },
     },
+    columnLabels: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    fieldLabels: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    customFields: {
+      type: [{ key: String, value: String }],
+      default: [],
+    },
     headerText: { type: String, default: "" },
     footerText: { type: String, default: "Thank you for your business! / आपके व्यापार के लिए धन्यवाद!" },
     terms: {
