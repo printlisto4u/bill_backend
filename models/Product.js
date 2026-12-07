@@ -15,6 +15,7 @@ const productSchema = new mongoose.Schema(
     hsn: { type: String, default: "", trim: true },
     unit: { type: String, default: "Nos", trim: true },
     rate: { type: Number, default: 0 }, // integer paise
+    costPrice: { type: Number, default: 0 }, // purchase cost in integer paise (for profit)
     gstPercent: { type: Number, default: 0 }, // 0, 5, 12, 18, 28
     taxIncl: { type: Boolean, default: false },
     sortOrder: { type: Number, default: 0 },

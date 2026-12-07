@@ -118,6 +118,7 @@ export const productSchema = z.object({
   hsn: z.string().max(20).optional(),
   unit: z.string().max(20).optional(),
   rate: z.number().int().min(0, "Rate must be >= 0"),
+  costPrice: z.number().int().min(0).optional(),
   gstPercent: z.number().min(0).max(28).optional(),
   taxIncl: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
@@ -133,6 +134,7 @@ export const invoiceItemSchema = z.object({
   unit: z.string().optional(),
   qty: z.number().positive("Quantity must be > 0"),
   rate: z.number().int().min(0),
+  costPrice: z.number().int().min(0).optional(),
   discPercent: z.number().min(0).max(100).optional(),
   gstPercent: z.number().min(0).max(28).optional(),
   taxIncl: z.boolean().optional(),
@@ -143,6 +145,7 @@ export const invoiceSchema = z.object({
     .enum(["gst_invoice", "simple_bill", "quotation", "purchase_order", "credit_note"])
     .optional(),
   date: z.string().optional(),
+  billMonth: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   dueDate: z.string().nullable().optional(),
   customerId: z.string().nullable().optional(),
   customerSnapshot: z
