@@ -8,7 +8,7 @@ import { computeInvoicePaise, deriveInvoiceStatus } from "../utils/money.js";
 export async function listInvoices(req, res, next) {
   try {
     const filter = { ...req.shopFilter };
-    const { q, status, type, month, from, to, page, limit, paginated } = req.query;
+    const { q, status, type, year, month, from, to, page, limit, paginated } = req.query;
 
     if (status && status !== "all") filter.status = status;
     if (type && type !== "all") filter.type = type;
@@ -16,9 +16,23 @@ export async function listInvoices(req, res, next) {
     if (month && /^\d{4}-\d{2}$/.test(month)) {
       const [y, m] = month.split("-").map(Number);
       filter.date = {
-        $gte: new Date(y, m - 1, 1),
-        $lt: new Date(y, m, 1),
+        $gte: new Date(Date.UTC(y, m - 1, 1)),
+        $lt: new Date(Date.UTC(y, m, 1)),
       };
+    } else if (year && year !== "all" && /^\d{4}$/.test(String(year))) {
+      const y = Number(year);
+      if (month && month !== "all" && /^\d{1,2}$/.test(String(month))) {
+        const m = Number(month);
+        filter.date = {
+          $gte: new Date(Date.UTC(y, m - 1, 1)),
+          $lt: new Date(Date.UTC(y, m, 1)),
+        };
+      } else {
+        filter.date = {
+          $gte: new Date(Date.UTC(y, 0, 1)),
+          $lt: new Date(Date.UTC(y + 1, 0, 1)),
+        };
+      }
     } else if (from || to) {
       filter.date = {};
       if (from) filter.date.$gte = new Date(from);
@@ -405,6 +419,45 @@ export async function cancelInvoice(req, res, next) {
     });
 
     res.json({ invoice, creditNote });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function recordInvoicePayment(req, res, next) {
+  try {
+    const invoice = await Invoice.findOne({ _id: req.params.id, ...req.shopFilter });
+    if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+    if (invoice.cancelledAt) {
+      return res.status(400).json({ error: "Cannot update payment on a cancelled invoice" });
+    }
+
+    const total = Math.trunc(Number(invoice.total) || 0);
+    const nextPaid =
+      req.body?.paid !== undefined
+        ? Math.max(0, Math.min(total, Math.trunc(Number(req.body.paid) || 0)))
+        : total; // default: mark 100% paid
+
+    invoice.paid = nextPaid;
+    invoice.balance = Math.max(0, total - nextPaid);
+    invoice.status = deriveInvoiceStatus({
+      total,
+      paid: nextPaid,
+      dueDate: invoice.dueDate,
+      cancelledAt: null,
+    });
+    await invoice.save();
+
+    await logAudit({
+      shopId: req.auth.shopId,
+      userId: req.auth.userId,
+      action: "payment",
+      entityType: "invoice",
+      entityId: invoice._id,
+      details: { invoiceNumber: invoice.invoiceNumber, paid: nextPaid, balance: invoice.balance },
+    });
+
+    res.json(invoice);
   } catch (err) {
     next(err);
   }

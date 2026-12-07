@@ -7,6 +7,7 @@ import {
   finalizeInvoice,
   getInvoice,
   listInvoices,
+  recordInvoicePayment,
   updateInvoice,
 } from "../controllers/invoiceController.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -24,6 +25,7 @@ router.get("/:id", getInvoice);
 router.post("/", validate(invoiceSchema), createInvoice);
 router.put("/:id", validate(invoiceSchema.partial()), updateInvoice);
 router.post("/:id/finalize", finalizeInvoice);
+router.post("/:id/payment", recordInvoicePayment);
 router.post("/:id/cancel", cancelInvoice);
 router.delete("/:id", requireRole("owner"), deleteInvoice);
 

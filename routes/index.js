@@ -6,6 +6,7 @@ import customerRoutes from "./customerRoutes.js";
 import productRoutes from "./productRoutes.js";
 import invoiceRoutes from "./invoiceRoutes.js";
 import templateRoutes from "./templateRoutes.js";
+import dashboardRoutes from "./dashboardRoutes.js";
 
 const router = express.Router();
 
@@ -24,5 +25,6 @@ router.use("/customers", customerRoutes);
 router.use("/products", productRoutes);
 router.use("/invoices", invoiceRoutes);
 router.use("/templates", templateRoutes);
+router.use("/dashboard", dashboardRoutes);
 
 export default router;
