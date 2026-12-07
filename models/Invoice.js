@@ -11,6 +11,7 @@ const invoiceItemSchema = new mongoose.Schema(
     unit: { type: String, default: "Nos" },
     qty: { type: Number, default: 1 },
     rate: { type: Number, default: 0 }, // integer paise
+    costPrice: { type: Number, default: 0 }, // integer paise
     discPercent: { type: Number, default: 0 },
     gstPercent: { type: Number, default: 0 },
     taxIncl: { type: Boolean, default: false },
@@ -38,6 +39,7 @@ const invoiceSchema = new mongoose.Schema(
       default: "simple_bill",
     },
     date: { type: Date, default: Date.now },
+    billMonth: { type: String, default: () => new Date().toISOString().slice(0, 7), trim: true }, // YYYY-MM
     dueDate: { type: Date, default: null },
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -89,6 +91,7 @@ const invoiceSchema = new mongoose.Schema(
 );
 
 invoiceSchema.index({ shopId: 1, date: -1 });
+invoiceSchema.index({ shopId: 1, billMonth: 1 });
 invoiceSchema.index({ shopId: 1, status: 1 });
 invoiceSchema.index({ shopId: 1, customerId: 1 });
 invoiceSchema.index({ shopId: 1, series: 1, number: 1 }, { unique: true });

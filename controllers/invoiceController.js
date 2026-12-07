@@ -15,23 +15,48 @@ export async function listInvoices(req, res, next) {
 
     if (month && /^\d{4}-\d{2}$/.test(month)) {
       const [y, m] = month.split("-").map(Number);
-      filter.date = {
-        $gte: new Date(Date.UTC(y, m - 1, 1)),
-        $lt: new Date(Date.UTC(y, m, 1)),
-      };
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [
+          { billMonth: month },
+          {
+            date: {
+              $gte: new Date(Date.UTC(y, m - 1, 1)),
+              $lt: new Date(Date.UTC(y, m, 1)),
+            },
+          },
+        ],
+      });
     } else if (year && year !== "all" && /^\d{4}$/.test(String(year))) {
       const y = Number(year);
       if (month && month !== "all" && /^\d{1,2}$/.test(String(month))) {
         const m = Number(month);
-        filter.date = {
-          $gte: new Date(Date.UTC(y, m - 1, 1)),
-          $lt: new Date(Date.UTC(y, m, 1)),
-        };
+        const ym = `${y}-${String(m).padStart(2, "0")}`;
+        filter.$and = filter.$and || [];
+        filter.$and.push({
+          $or: [
+            { billMonth: ym },
+            {
+              date: {
+                $gte: new Date(Date.UTC(y, m - 1, 1)),
+                $lt: new Date(Date.UTC(y, m, 1)),
+              },
+            },
+          ],
+        });
       } else {
-        filter.date = {
-          $gte: new Date(Date.UTC(y, 0, 1)),
-          $lt: new Date(Date.UTC(y + 1, 0, 1)),
-        };
+        filter.$and = filter.$and || [];
+        filter.$and.push({
+          $or: [
+            { billMonth: new RegExp(`^${y}-`) },
+            {
+              date: {
+                $gte: new Date(Date.UTC(y, 0, 1)),
+                $lt: new Date(Date.UTC(y + 1, 0, 1)),
+              },
+            },
+          ],
+        });
       }
     } else if (from || to) {
       filter.date = {};
@@ -158,6 +183,7 @@ export async function createInvoice(req, res, next) {
     const {
       type = shop.gstEnabled ? "gst_invoice" : "simple_bill",
       date,
+      billMonth,
       dueDate,
       customerId,
       customerSnapshot: rawSnap,
@@ -209,13 +235,20 @@ export async function createInvoice(req, res, next) {
       cancelledAt: null,
     });
 
+    const invoiceDate = date ? new Date(date) : new Date();
+    const resolvedMonth =
+      billMonth && /^\d{4}-\d{2}$/.test(billMonth)
+        ? billMonth
+        : invoiceDate.toISOString().slice(0, 7);
+
     const invoice = await Invoice.create({
       shopId: req.auth.shopId,
       series,
       number,
       invoiceNumber,
       type,
-      date: date ? new Date(date) : new Date(),
+      date: invoiceDate,
+      billMonth: resolvedMonth,
       dueDate: dueDate ? new Date(dueDate) : null,
       customerId: resolvedCustId,
       customerSnapshot,
@@ -263,6 +296,7 @@ export async function updateInvoice(req, res, next) {
     const {
       type = existing.type,
       date = existing.date,
+      billMonth = existing.billMonth,
       dueDate = existing.dueDate,
       customerId = existing.customerId,
       customerSnapshot: rawSnap = existing.customerSnapshot,
@@ -308,6 +342,10 @@ export async function updateInvoice(req, res, next) {
 
     existing.type = type;
     existing.date = date ? new Date(date) : existing.date;
+    existing.billMonth =
+      billMonth && /^\d{4}-\d{2}$/.test(billMonth)
+        ? billMonth
+        : existing.date.toISOString().slice(0, 7);
     existing.dueDate = dueDate ? new Date(dueDate) : null;
     existing.customerId = resolvedCustId;
     existing.customerSnapshot = customerSnapshot;
